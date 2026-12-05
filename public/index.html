@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rideau Canal Skateway Monitoring</title>
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Chart.js from CDN for the historical trend charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Rideau Canal Skateway</h1>
+      <p class="subtitle">Real-time ice safety monitoring &middot; National Capital Commission</p>
+    </div>
+    <div class="refresh-info">
+      <span id="last-refresh">Loading...</span>
+      <span id="countdown"></span>
+    </div>
+  </header>
+
+  <main>
+    <!-- Overall system status -->
+    <section id="system-status" class="system-status">
+      <div class="system-item">
+        <span class="label">Overall Status</span>
+        <span id="overall-status" class="badge">--</span>
+      </div>
+      <div class="system-item">
+        <span class="label">Locations Reporting</span>
+        <span id="locations-reporting" class="value">--</span>
+      </div>
+      <div class="system-item">
+        <span class="label">Last Aggregation</span>
+        <span id="last-updated" class="value">--</span>
+      </div>
+      <div class="system-item">
+        <span class="label">Data Feed</span>
+        <span id="data-fresh" class="value">--</span>
+      </div>
+    </section>
+
+    <div id="error-banner" class="error-banner hidden"></div>
+
+    <!-- One card per location -->
+    <section id="cards" class="cards"></section>
+
+    <!-- Historical trend charts (last hour) -->
+    <section class="charts">
+      <div class="chart-card">
+        <h2>Average Ice Thickness (cm) &middot; last hour</h2>
+        <canvas id="ice-chart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h2>Average Surface Temperature (&deg;C) &middot; last hour</h2>
+        <canvas id="temp-chart"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Safe: ice &ge; 30 cm and surface &le; -2 &deg;C &middot;
+    Caution: ice &ge; 25 cm and surface &le; 0 &deg;C &middot;
+    Unsafe: all other conditions
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
