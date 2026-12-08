@@ -2,17 +2,39 @@
 
 ## 1. Overview
 
-This is the web dashboard for the Rideau Canal Skateway monitoring system. It reads the 5-minute aggregations that Azure Stream Analytics writes to Cosmos DB and shows live ice conditions for three locations. The dashboard is hosted on Azure App Service.
+This is the web dashboard for the Rideau Canal Skateway monitoring system. It shows live ice conditions for three locations: Dow's Lake, Fifth Avenue and NAC. The dashboard is hosted on Azure App Service.
+
+**Where the data comes from:**
+
+```
+Python sensor simulator → Azure IoT Hub → Azure Stream Analytics → Azure Cosmos DB → Dashboard
+```
+
+1. A Python simulator ([rideau-canal-sensor-simulation](https://github.com/taolucloud2/rideau-canal-sensor-simulation)) acts as three IoT sensors and sends one reading per location to **Azure IoT Hub** every 10 seconds.
+2. **Azure Stream Analytics** groups the readings into 5-minute windows, calculates averages, minimums and maximums, and assigns a safety status.
+3. The results are stored in **Azure Cosmos DB**.
+4. This dashboard reads Cosmos DB and refreshes the page every 30 seconds.
 
 ### Dashboard Features
 
-- Live data cards for Dow's Lake, Fifth Avenue and NAC
-- Safety status badges: Safe, Caution, Unsafe and Unknown
-- Overall status, locations reporting and data feed status
-- Time of the last data update at the top of the page
-- Warning banner when sensor data stops arriving
-- Trend charts for the last hour
-- Auto-refresh every 30 seconds
+The page is organized from top to bottom:
+
+| Section            | What it shows                                                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Header**         | When the sensor data was last updated (date, time and how long ago)                                                                        |
+| **Status bar**     | Overall status, locations reporting (e.g. 3 / 3) and data feed (Live / Stale)                                                              |
+| **Warning banner** | Appears only when data stops arriving, and lists the affected locations                                                                    |
+| **Location cards** | One card each for Dow's Lake, Fifth Avenue and NAC, with a safety badge, ice thickness, surface temperature, snow and external temperature |
+| **Trend charts**   | Average ice thickness and average surface temperature for the last hour                                                                    |
+| **Footer**         | When the page last checked for new data, a countdown to the next check, and the safety rules                                               |
+
+### Technologies Used
+
+| Part     | Technology                              |
+| -------- | --------------------------------------- |
+| Backend  | Node.js, Express, @azure/cosmos, dotenv |
+| Frontend | HTML, CSS, JavaScript, Chart.js         |
+| Hosting  | Azure App Service                       |
 
 ### Technologies Used
 
@@ -24,9 +46,118 @@ This is the web dashboard for the Rideau Canal Skateway monitoring system. It re
 
 ## 2. Prerequisites
 
+## 2. Prerequisites
+
+**Software:**
+
+- [Node.js](https://nodejs.org/) 18 or later (includes npm)
+- Git
+
+**Azure resources** (the dashboard depends on the full data pipeline):
+
+| Resource                  | Requirement                                                                         |
+| ------------------------- | ----------------------------------------------------------------------------------- |
+| Azure IoT Hub             | 3 registered devices: `dows-lake`, `fifth-avenue`, `nac`                            |
+| Azure Stream Analytics    | Job with IoT Hub as input and Cosmos DB as output, in **Running** state             |
+| Azure Cosmos DB for NoSQL | Database `RideauCanalDB`, container `SensorAggregations`, partition key `/location` |
+| Azure App Service         | Only needed for deployment (see section 6)                                          |
+
+Setup steps for these resources are in the [main documentation repository](https://github.com/taolucloud2/rideau-canal-monitoring).
+
+**Credentials:**
+
+- Cosmos DB **URI** and **Primary Key** (Cosmos DB → Settings → Keys)
+
+**Data source:**
+
+- The [sensor simulator](https://github.com/taolucloud2/rideau-canal-sensor-simulation) running and sending data to IoT Hub
+
+**To deploy:**
+
+- An Azure subscription (Azure for Students works)
+- A GitHub account with this repository
+
 ## 3. Installation
 
+## 3. Installation
+
+1. Clone the repository:
+
+   ```bash
+   git clone https://github.com/taolucloud2/rideau-canal-dashboard.git
+   cd rideau-canal-dashboard
+   ```
+
+2. Install the dependencies:
+
+   ```bash
+   npm install
+   ```
+
+   This installs the packages listed in `package.json`:
+
+   | Package         | Purpose                             |
+   | --------------- | ----------------------------------- |
+   | `express`       | Web server and API routes           |
+   | `@azure/cosmos` | Reads data from Cosmos DB           |
+   | `dotenv`        | Loads settings from the `.env` file |
+
+3. Project structure:
+   ```
+   rideau-canal-dashboard/
+   ├── server.js             # Backend: Express server and API endpoints
+   ├── package.json          # Dependencies and start script
+   ├── .env.example          # Example environment variables
+   ├── public/               # Frontend
+   │   ├── index.html        # Page layout
+   │   ├── styles.css        # Styles
+   │   └── app.js            # Calls the API, updates cards and charts
+   └── docs/
+       └── api-documentation.md
+   ```
+
+Next, set up the Cosmos DB connection in [Configuration](#4-configuration).
+
 ## 4. Configuration
+
+## 4. Configuration
+
+The dashboard reads its Cosmos DB settings from environment variables.
+
+### Environment Variables
+
+1. Copy the example file:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Open `.env` and fill in your values:
+   ```
+   COSMOS_ENDPOINT=https://<your-cosmos-account>.documents.azure.com:443/
+   COSMOS_KEY=<your-cosmos-primary-key>
+   ```
+
+| Variable          | Description           | Where to find it                          |
+| ----------------- | --------------------- | ----------------------------------------- |
+| `COSMOS_ENDPOINT` | Cosmos DB URI         | Cosmos DB → Settings → Keys → URI         |
+| `COSMOS_KEY`      | Cosmos DB primary key | Cosmos DB → Settings → Keys → Primary Key |
+
+The database (`RideauCanalDB`), container (`SensorAggregations`) and port (`3000`) use default values in `server.js`, so they do not need to be set.
+
+### Run Locally
+
+```bash
+npm start
+```
+
+Open http://localhost:3000
+
+You should see:
+
+```
+Dashboard running at http://localhost:3000
+```
 
 ## 5. API Endpoints
 
@@ -188,5 +319,13 @@ GET /api/status
 ## 6. Deployment to Azure App Service
 
 ## 7. Dashboard Features
+
+- Live data cards for Dow's Lake, Fifth Avenue and NAC
+- Safety status badges: Safe, Caution, Unsafe and Unknown
+- Overall status, locations reporting and data feed status
+- Time of the last data update at the top of the page
+- Warning banner when sensor data stops arriving
+- Trend charts for the last hour
+- Auto-refresh every 30 seconds
 
 ## 8. Troubleshooting
