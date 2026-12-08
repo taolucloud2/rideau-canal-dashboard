@@ -28,12 +28,6 @@ This is the web dashboard for the Rideau Canal Skateway monitoring system. It re
 
 ## 4. Configuration
 
-### Environment Variables
-
-### Run Locally
-
-## 5. API Endpoints
-
 ## 5. API Endpoints
 
 ### Endpoint List
@@ -191,50 +185,8 @@ GET /api/status
 | `dataFresh`          | `true` if the latest data is 10 minutes old or less                                                                                      |
 | `unknownLocations`   | Names of locations with no recent data                                                                                                   |
 
-### Endpoint List
-
-### Example Requests and Responses
-
-#### GET /api/health
-
-#### GET /api/latest
-
-#### GET /api/history
-
-#### GET /api/status
-
 ## 6. Deployment to Azure App Service
-
-### Step-by-Step Deployment Guide
-
-#### 1. Create the Web App
-
-#### 2. Add App Settings
-
-#### 3. Deploy the Code
-
-#### 4. Open the Live Site
-
-### Configuration Settings
-
-#### App Settings
-
-#### Start Command and Port
 
 ## 7. Dashboard Features
 
-### Real-time Updates
-
-### Charts and Visualizations
-
-### Safety Status Indicators
-
-#### Safe / Caution / Unsafe / Unknown
-
-#### Overall Status
-
-#### Data Feed (Live / Stale)
-
 ## 8. Troubleshooting
-
-### Common Issues and Fixes
