@@ -26,7 +26,8 @@ const LOCATIONS = [
 // Higher number = more dangerous (used to work out the overall status)
 const STATUS_RANK = { Safe: 0, Caution: 1, Unsafe: 2 };
 
-// Data older than this is treated as "stale" (no recent readings)
+// Data older than this is treated as out of date. A new aggregation is
+// expected every 5 minutes, plus 1-2 minutes of processing time.
 const STALE_AFTER_MINUTES = 10;
 
 // ---- Cosmos DB connection -------------------------------------------------
@@ -40,7 +41,17 @@ const container = client
 
 // ---- Helpers --------------------------------------------------------------
 
-/** Remove Cosmos system fields (_rid, _etag, ...) and add a display name. */
+/** Minutes between a timestamp and now. */
+function minutesSince(iso) {
+  return (Date.now() - new Date(iso).getTime()) / 60000;
+}
+
+/** True if the data is recent enough to trust its safety status. */
+function isFresh(iso) {
+  return minutesSince(iso) <= STALE_AFTER_MINUTES;
+}
+
+/** Remove Cosmos system fields (_rid, _etag, ...), add a display name and a freshness flag. */
 function cleanDocument(doc) {
   const location = LOCATIONS.find((l) => l.id === doc.location);
   return {
@@ -57,13 +68,16 @@ function cleanDocument(doc) {
     avgExternalTemperature: doc.avgExternalTemperature,
     readingCount: doc.readingCount,
     safetyStatus: doc.safetyStatus,
+    // false = this reading is too old; the dashboard must not trust its status
+    isFresh: isFresh(doc.windowEnd),
   };
 }
 
 /** Get the most recent aggregation for one location. */
 async function getLatestForLocation(locationId) {
   const querySpec = {
-    query: "SELECT TOP 1 * FROM c WHERE c.location = @location ORDER BY c.windowEnd DESC",
+    query:
+      "SELECT TOP 1 * FROM c WHERE c.location = @location ORDER BY c.windowEnd DESC",
     parameters: [{ name: "@location", value: locationId }],
   };
   // Passing the partition key keeps the query inside one partition (faster, cheaper)
@@ -75,7 +89,9 @@ async function getLatestForLocation(locationId) {
 
 /** Get the latest aggregation for every location. */
 async function getLatestForAll() {
-  const results = await Promise.all(LOCATIONS.map((l) => getLatestForLocation(l.id)));
+  const results = await Promise.all(
+    LOCATIONS.map((l) => getLatestForLocation(l.id)),
+  );
   return results.filter((r) => r !== null);
 }
 
@@ -106,7 +122,8 @@ app.get("/api/history", async (req, res) => {
     const since = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
 
     const querySpec = {
-      query: "SELECT * FROM c WHERE c.windowEnd >= @since ORDER BY c.windowEnd ASC",
+      query:
+        "SELECT * FROM c WHERE c.windowEnd >= @since ORDER BY c.windowEnd ASC",
       parameters: [{ name: "@since", value: since }],
     };
     const { resources } = await container.items.query(querySpec).fetchAll();
@@ -125,10 +142,23 @@ app.get("/api/history", async (req, res) => {
   }
 });
 
-/** GET /api/status - overall system status across all locations */
+/**
+ * GET /api/status - overall system status across all locations
+ *
+ * Rules:
+ *  - No data at all                     -> "No Data"
+ *  - Any location without recent data  -> "Unknown" (never report Safe from old data)
+ *  - All locations have recent data    -> the most severe status
+ */
 app.get("/api/status", async (req, res) => {
   try {
     const latest = await getLatestForAll();
+    const fresh = latest.filter((d) => d.isFresh);
+
+    // Locations whose current condition we do not know
+    const unknownLocations = LOCATIONS.filter(
+      (l) => !fresh.some((d) => d.location === l.id),
+    ).map((l) => l.name);
 
     if (latest.length === 0) {
       return res.json({
@@ -137,27 +167,33 @@ app.get("/api/status", async (req, res) => {
         totalLocations: LOCATIONS.length,
         lastUpdated: null,
         dataFresh: false,
+        unknownLocations,
       });
     }
-
-    // Overall status = the most dangerous status among all locations
-    const worst = latest.reduce((a, b) =>
-      STATUS_RANK[b.safetyStatus] > STATUS_RANK[a.safetyStatus] ? b : a
-    );
 
     // Most recent window end across all locations
     const lastUpdated = latest
       .map((d) => d.windowEnd)
       .sort()
       .pop();
-    const ageMinutes = (Date.now() - new Date(lastUpdated).getTime()) / 60000;
+
+    let overallStatus;
+    if (unknownLocations.length > 0) {
+      overallStatus = "Unknown";
+    } else {
+      const worst = fresh.reduce((a, b) =>
+        STATUS_RANK[b.safetyStatus] > STATUS_RANK[a.safetyStatus] ? b : a,
+      );
+      overallStatus = worst.safetyStatus;
+    }
 
     res.json({
-      overallStatus: worst.safetyStatus,
-      locationsReporting: latest.length,
+      overallStatus,
+      locationsReporting: fresh.length,
       totalLocations: LOCATIONS.length,
       lastUpdated,
-      dataFresh: ageMinutes <= STALE_AFTER_MINUTES,
+      dataFresh: isFresh(lastUpdated),
+      unknownLocations,
     });
   } catch (err) {
     console.error("Error in /api/status:", err.message);
