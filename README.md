@@ -46,8 +46,6 @@ The page is organized from top to bottom:
 
 ## 2. Prerequisites
 
-## 2. Prerequisites
-
 **Software:**
 
 - [Node.js](https://nodejs.org/) 18 or later (includes npm)
@@ -76,8 +74,6 @@ Setup steps for these resources are in the [main documentation repository](https
 
 - An Azure subscription (Azure for Students works)
 - A GitHub account with this repository
-
-## 3. Installation
 
 ## 3. Installation
 
@@ -117,8 +113,6 @@ Setup steps for these resources are in the [main documentation repository](https
    ```
 
 Next, set up the Cosmos DB connection in [Configuration](#4-configuration).
-
-## 4. Configuration
 
 ## 4. Configuration
 
@@ -318,6 +312,23 @@ GET /api/status
 
 ## 6. Deployment to Azure App Service
 
+### Steps
+
+1. **Create a Web App** – Code, Node 24 LTS, Linux, Canada Central, Free F1.
+2. **Add app settings** – Environment variables → add `COSMOS_ENDPOINT` and `COSMOS_KEY`.
+3. **Connect GitHub** – Deployment Center → GitHub → this repository, branch `main` → Save. Azure adds a GitHub Actions workflow and deploys the app.
+4. **Open the site** – https://app-rideau-taolu-g8eecmcddhgtf3fa.canadacentral-01.azurewebsites.net
+
+### Configuration
+
+| Setting           | Value                 |
+| ----------------- | --------------------- |
+| `COSMOS_ENDPOINT` | Cosmos DB URI         |
+| `COSMOS_KEY`      | Cosmos DB primary key |
+
+- Every push to `main` deploys the app automatically.
+- App Service sets the port automatically (`process.env.PORT`).
+
 ## 7. Dashboard Features
 
 - Live data cards for Dow's Lake, Fifth Avenue and NAC
@@ -329,3 +340,9 @@ GET /api/status
 - Auto-refresh every 30 seconds
 
 ## 8. Troubleshooting
+
+**Problem: The dashboard showed old data when there was no new data**
+
+When the Stream Analytics job was stopped, no new data arrived in Cosmos DB, but the dashboard still showed the last data and the last safety status. This could mislead users into thinking the ice was still safe.
+
+**Fix:** I added a 10-minute freshness check in `server.js`. If a location has no new data for more than 10 minutes, the dashboard shows **Unknown** instead of the old status, the data feed shows **Stale**, and a warning banner appears. To see live data again, start the simulator and the Stream Analytics job, and wait about 5–10 minutes.
